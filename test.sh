@@ -17,10 +17,10 @@ swiftc -swift-version 5 -parse-as-library -module-cache-path "$build_dir/ModuleC
 "$build_dir/lid-sleep-setting-tests"
 
 swiftc -swift-version 5 -parse-as-library -module-cache-path "$build_dir/ModuleCache" -framework AppKit -framework ScreenCaptureKit \
-    "$source_dir/FileService.swift" "$source_dir/AirDropReceiver.swift" "$source_dir/RecordingOptions.swift" \
-    "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" "$source_dir/Tests/CaptureAndAirDropTests.swift" \
-    -o "$build_dir/capture-airdrop-tests"
-"$build_dir/capture-airdrop-tests"
+    "$source_dir/RecordingOptions.swift" \
+    "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" "$source_dir/Tests/CaptureConfigurationTests.swift" \
+    -o "$build_dir/capture-configuration-tests"
+"$build_dir/capture-configuration-tests"
 
 swiftc -swift-version 5 -parse-as-library -module-cache-path "$build_dir/ModuleCache" \
     -I "$source_dir/ArchiveSupport" "$source_dir/FileService.swift" "$source_dir/ArchivePreview.swift" \

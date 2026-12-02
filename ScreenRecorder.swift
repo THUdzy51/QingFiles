@@ -10,6 +10,7 @@ final class ScreenRecorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegat
     private(set) var state = State.idle { didSet { onChange?() } }
     var isBusy: Bool { state != .idle }
     var onChange: (() -> Void)?
+    var onStarted: (() -> Void)?
     var onFinish: ((Result<URL, Error>) -> Void)?
     private(set) var status = "Ready"
     private var stream: SCStream?
@@ -143,11 +144,12 @@ final class ScreenRecorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegat
 
     nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, recordingOutput === recording else { return }
+            guard let self, recordingOutput === recording, state == .starting else { return }
             acquireAssertion()
             startedAt = Date()
             status = "Recording · 00:00"
             state = .recording
+            onStarted?()
             timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                 Task { @MainActor in
                     guard let self, let startedAt = self.startedAt else { return }

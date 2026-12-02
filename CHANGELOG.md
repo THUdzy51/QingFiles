@@ -4,7 +4,8 @@
 
 - Favorite the selected files and folders, with the current folder as a fallback for an empty selection. File favorites reveal and select their target.
 - Add integrated screen recording with full-display or selected-area capture, system audio, microphone or both, 720p/1080p/4K output bounds, 30/60 fps, scheduled starts and automatic stop durations. Recording requires macOS 15.
-- Add AirDrop sending and an opt-in receiver that routes new sharingd-tagged Downloads items into the active local folder after the received item becomes stable.
+- Remove the AirDrop toolbar entry and receive-folder routing.
+- Dismiss the recording controls and minimize QingFiles once capture starts.
 
 - Add a local development workflow with a reusable keychain signing identity, debug builds, and an updater that checks signing continuity and restores the previous app on launch failure.
 

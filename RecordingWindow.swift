@@ -43,6 +43,7 @@ final class RecordingWindow: NSWindowController {
     let recorder = ScreenRecorder()
     var isBusy: Bool { recorder.isBusy }
     var onChange: (() -> Void)?
+    var onStarted: (() -> Void)?
     var onSaved: ((URL) -> Void)?
     private let display = NSPopUpButton()
     private let area = NSPopUpButton()
@@ -74,6 +75,10 @@ final class RecordingWindow: NSWindowController {
         super.init(window: panel)
         build()
         recorder.onChange = { [weak self] in self?.update() }
+        recorder.onStarted = { [weak self] in
+            self?.window?.orderOut(nil)
+            self?.onStarted?()
+        }
         recorder.onFinish = { [weak self] result in
             guard let self else { return }
             switch result {

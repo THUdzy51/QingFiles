@@ -30,7 +30,6 @@ Download the ZIP for your Mac from [Releases](https://github.com/THUdzy51/QingFi
 | WeChat file reveal | Enable the optional switch in QingFiles → Settings, then restart WeChat to send its Show in Finder action directly to QingFiles. Switch it off and restart WeChat to restore the previous viewer. |
 | Closed-lid operation | A Settings switch controls macOS system sleep with administrator approval. The override applies on battery and AC power until switched off. |
 | Screen recording | Toolbar controls for full-screen or region recording, system/microphone audio, scheduling, duration, and resolution on macOS 15+. |
-| AirDrop | Send selected items and route newly received AirDrop files to the active local folder. |
 | Filesystem access | Sidebar shortcuts include Home, Root `/`, Volumes, Applications, and User Library. |
 | Hidden items | Toggle dotfiles and hidden-flag items with `⌘⇧.`. |
 | Search and sorting | Click the search button or press `⌘F` to filter names in the current folder; sort by name, modified date, or size. Folders stay first. |

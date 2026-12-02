@@ -29,11 +29,7 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     private var moveAcrossButton: NSButton!
     private var connectButton: NSButton!
     private var recordingButton: NSButton!
-    private var airDropButton: NSButton!
     private var recordingWindow: NSWindowController?
-    private var airDropReceiving = false
-    private let airDropReceiver = AirDropReceiver()
-    private var sharingService: NSSharingService?
     private let selectionPreview = SelectionPreviewPane()
     private var hiddenButton: NSButton!
     private var statusLabel = QingTheme.label("Ready", size: 11, color: .secondaryLabelColor)
@@ -78,23 +74,6 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         buildMenu()
         if !isPreview { userFavorites = UserDefaults.standard.stringArray(forKey: "favorites") ?? [] }
         createWindow()
-        airDropReceiver.onReceive = { [weak self] result in
-            guard let self else { return }
-            switch result {
-            case .success(let url):
-                refreshAll()
-                statusLabel.stringValue = "AirDrop received · \(url.lastPathComponent)"
-                if activePane.currentDirectory.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL {
-                    try? activePane.revealFiles([url])
-                }
-            case .failure(let error): showMessage("AirDrop destination", error.localizedDescription)
-            }
-        }
-        airDropReceiver.onStop = { [weak self] in
-            self?.airDropReceiving = false
-            self?.airDropButton.contentTintColor = nil
-            self?.airDropButton.toolTip = "AirDrop"
-        }
         NSApp.servicesProvider = self
         storageRefreshTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, self.window.isVisible else { return }
@@ -171,7 +150,6 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
             return .terminateCancel
         }
         saveState()
-        airDropReceiver.stop()
         selectionPreview.show(nil, includeHidden: false)
         storageRefreshTimer?.invalidate()
         return .terminateNow
@@ -329,11 +307,8 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         recordingButton = QingTheme.button("", symbol: "record.circle", target: self, action: #selector(recordingAction))
         recordingButton.toolTip = "Screen recording"
         recordingButton.setAccessibilityLabel("Screen recording")
-        airDropButton = QingTheme.button("", symbol: "airdrop", target: self, action: #selector(airDropAction))
-        airDropButton.toolTip = "AirDrop"
-        airDropButton.setAccessibilityLabel("AirDrop")
         let toolbar = NSStackView(views: [layoutSwitch, paneModeButton, copyAcrossButton, moveAcrossButton, hiddenButton,
-                                         recordingButton, airDropButton, connectButton, refresh])
+                                         recordingButton, connectButton, refresh])
         toolbar.spacing = 8
         header.addSubview(toolbar)
         brand.translatesAutoresizingMaskIntoConstraints = false
@@ -523,10 +498,7 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         for button in sidebarButtons { button.selectedLocation = button.location?.standardizedFileURL == activePane.currentDirectory.standardizedFileURL }
         window?.representedURL = activePane.currentDirectory
         refreshStorage()
-        if airDropReceiving {
-            airDropReceiver.updateDestination(activePane.currentDirectory)
-            airDropButton.toolTip = "AirDrop receiving into \(activePane.currentDirectory.path)"
-        }
+
     }
 
     private func updateStatus() {
@@ -573,6 +545,9 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
                 self?.recordingButton.image = QingTheme.symbol(panel?.isBusy == true ? "stop.circle.fill" : "record.circle")
                 self?.recordingButton.toolTip = panel?.isBusy == true ? "Stop or cancel screen recording" : "Screen recording"
             }
+            panel.onStarted = { [weak self] in
+                self?.window.miniaturize(nil)
+            }
             panel.onSaved = { [weak self] url in
                 guard let self else { return }
                 refreshAll()
@@ -582,55 +557,6 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
         if let panel = recordingWindow as? RecordingWindow, panel.isBusy { panel.stop() }
         else { recordingWindow?.showWindow(nil) }
-    }
-
-    @objc private func airDropAction(_ sender: NSButton) {
-        let menu = NSMenu()
-        let receive = NSMenuItem(title: airDropReceiving ? "Stop Receiving into QingFiles" : "Receive into Current Folder",
-                                 action: #selector(toggleAirDropReceive), keyEquivalent: "")
-        receive.target = self
-        receive.state = airDropReceiving ? .on : .off
-        menu.addItem(receive)
-        let send = NSMenuItem(title: "Send Selected Items…", action: #selector(sendAirDrop), keyEquivalent: "")
-        send.target = self
-        send.isEnabled = !activePane.selectedURLs.isEmpty
-        menu.addItem(send)
-        menu.addItem(.separator())
-        let system = NSMenuItem(title: "Open AirDrop", action: #selector(openSystemAirDrop), keyEquivalent: "")
-        system.target = self
-        menu.addItem(system)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height), in: sender)
-    }
-
-    @objc private func toggleAirDropReceive(_ sender: Any?) {
-        if airDropReceiving {
-            airDropReceiver.stop()
-            airDropReceiving = false
-            airDropButton.contentTintColor = nil
-            airDropButton.toolTip = "AirDrop"
-            statusLabel.stringValue = "AirDrop folder routing stopped."
-        } else {
-            do {
-                try airDropReceiver.start(destination: activePane.currentDirectory)
-                airDropReceiving = true
-                airDropButton.contentTintColor = QingTheme.accent
-                airDropButton.toolTip = "AirDrop receiving into \(activePane.currentDirectory.path)"
-                statusLabel.stringValue = "AirDrop → \(activePane.currentDirectory.path)"
-            } catch { showMessage("Cannot Receive into This Folder", error.localizedDescription) }
-        }
-    }
-
-    @objc private func sendAirDrop(_ sender: Any?) {
-        let files = activePane.selectedURLs
-        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop),
-              service.canPerform(withItems: files) else { return }
-        sharingService = service
-        service.perform(withItems: files)
-    }
-
-    @objc private func openSystemAirDrop(_ sender: Any?) {
-        let url = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     @objc private func sidebarClick(_ sender: SidebarButton) {
