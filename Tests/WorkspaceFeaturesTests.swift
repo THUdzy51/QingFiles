@@ -32,6 +32,7 @@ struct WorkspaceFeaturesTests {
 
     static func verify(app: NSApplication, delegate: QingAppDelegate, root: URL, file: URL) throws {
         let window = app.windows.first { $0 is FileBrowserWindow }!
+        precondition(!views(window.contentView!).contains { $0.toolTip == "AirDrop" })
         defer { window.orderOut(nil) }
         wait { views(window.contentView!).compactMap { $0 as? NSTableView }.first?.numberOfRows == 2 }
         let table = views(window.contentView!).compactMap { $0 as? NSTableView }.first!
@@ -62,9 +63,18 @@ struct WorkspaceFeaturesTests {
         if #available(macOS 15.0, *) {
             let recording = RecordingWindow(destination: root.appendingPathComponent("Workspace"))
             recording.showWindow(nil)
+            var recordingStarted = false
+            recording.onStarted = {
+                recordingStarted = true
+                window.miniaturize(nil)
+            }
             let content = recording.window!.contentView!
             content.layoutSubtreeIfNeeded()
             precondition(views(content).compactMap { $0 as? NSPopUpButton }.count == 5)
+            MainActor.assumeIsolated { recording.recorder.onStarted?() }
+            precondition(recordingStarted && recording.window?.isVisible == false)
+            wait { window.isMiniaturized }
+            print("SUCCESS: recording-start notification closes its panel and minimizes the main window.")
             if let path = ProcessInfo.processInfo.environment["QINGFILES_RECORDING_SNAPSHOT"] {
                 let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
                 content.cacheDisplay(in: content.bounds, to: bitmap)

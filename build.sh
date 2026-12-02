@@ -28,7 +28,7 @@ swiftc -swift-version 5 -parse-as-library "${compiler_options[@]}" -target "${ar
     "$source_dir/FileRevealService.swift" "$source_dir/WeChatRevealSetting.swift" "$source_dir/FinderFolderOpening.swift" "$source_dir/LidSleepSetting.swift" "$source_dir/SettingsWindow.swift" \
     "$source_dir/FilePane.swift" "$source_dir/ArchivePreview.swift" "$source_dir/SelectionPreviewPane.swift" "$source_dir/App.swift" \
     "$source_dir/RecordingOptions.swift" "$source_dir/ScreenRecorder.swift" "$source_dir/RecordingWindow.swift" \
-    "$source_dir/AirDropReceiver.swift" "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
+    "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
     -o "$app_dir/Contents/MacOS/QingFiles"
 swiftc -swift-version 5 -module-cache-path "$build_dir/ModuleCache" -framework AppKit "$source_dir/Tools/MakeIcon.swift" -o "$build_dir/make-icon"
 "$build_dir/make-icon" "$build_dir/icon-1024.png"

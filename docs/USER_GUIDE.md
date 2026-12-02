@@ -92,19 +92,11 @@ On macOS 15 or later, click the record-circle button in the toolbar. Full-screen
 
 Select 720p, 1080p, or 4K and 30 or 60 fps. The chosen resolution bounds the output while preserving its aspect ratio, and smaller sources retain their size. Choose a local destination folder for the MP4. Start immediately or enable **Start at** with a future date and time. **Stop after** accepts a duration in seconds up to 86400. Leave it blank to stop manually.
 
-While scheduled or recording, a stop button appears in the macOS menu bar. Clicking it or the main toolbar's recording button cancels the schedule or stops the recording. QingFiles must keep running for a schedule to execute. An idle-sleep assertion holds the Mac awake while waiting and recording. Closing the lid still follows the Mac's system sleep settings.
+When recording actually starts, its control window closes and the main QingFiles window minimizes. While scheduled or recording, a stop button appears in the macOS menu bar. Clicking it or the main toolbar's recording button cancels the schedule or stops the recording. QingFiles must keep running for a schedule to execute. An idle-sleep assertion holds the Mac awake while waiting and recording. Closing the lid still follows the Mac's system sleep settings.
 
 The first recording requests Screen & System Audio Recording permission. A microphone mode also requests microphone permission. The controls report permission denial and capture failures. Nonempty partial recordings are kept in a hidden staging folder at the selected destination and the error identifies their path.
 
 Capture configuration and Retina-size calculation are adapted from the MIT-licensed [BetterCapture](https://github.com/jsattler/BetterCapture). Provenance and its license are in `ThirdParty/BetterCapture` and the built app resources.
-
-## AirDrop
-
-Click the AirDrop toolbar button and choose **Receive into Current Folder**. The button turns blue and follows the active local folder as you browse. Accept transfers in the normal macOS AirDrop notification. Once macOS places a new received item into Downloads and it remains stable, QingFiles moves it into the destination recorded when that item was first detected. Choose **Stop Receiving into QingFiles** to end routing.
-
-Routing uses the `sharingd` source in newly received items' quarantine metadata. Existing Downloads items, browser downloads, hidden transfer files and symbolic links are excluded. Items without this metadata remain in Downloads. A same-name collision or inaccessible destination leaves the source in Downloads and reports the failure. A real sender/receiver transfer is required to verify this metadata on each supported macOS version. Apple controls the acceptance UI and initial save location.
-
-Choose **Send Selected Items…** for the native AirDrop sharing sheet, or **Open AirDrop** to open Apple's nearby-device interface.
 
 ## Create a blank document
 

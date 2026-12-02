@@ -50,6 +50,6 @@ swiftc -swift-version 5 -parse-as-library -D QINGFILES_TESTING -module-cache-pat
     "$source_dir/LidSleepSetting.swift" "$source_dir/SettingsWindow.swift" "$source_dir/FilePane.swift" \
     "$source_dir/ArchivePreview.swift" "$source_dir/SelectionPreviewPane.swift" "$source_dir/App.swift" \
     "$source_dir/RecordingOptions.swift" "$source_dir/ScreenRecorder.swift" "$source_dir/RecordingWindow.swift" \
-    "$source_dir/AirDropReceiver.swift" "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
+    "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
     "$source_dir/Tests/WorkspaceFeaturesTests.swift" -o "$build_dir/workspace-features-tests"
 "$build_dir/workspace-features-tests" --preview "$build_dir/WorkspaceFixture"
