@@ -33,7 +33,7 @@ The build workflow builds/tests but does not automatically publish releases. Rev
 
 ## Signing
 
-Current builds are ad-hoc signed for integrity and are not notarized. Do not describe them as Apple-certified. Developer ID signing and notarization require a separate Apple developer workflow and are not included yet.
+CI builds use ad-hoc signing. A Mac configured with `./develop.sh` uses its saved local development identity for local builds. Pass `QINGFILES_SIGNING_IDENTITY=-` when an ad-hoc package is intended, or supply a distribution identity explicitly. Describe the signing and notarization status of the actual artifact. Developer ID signing and notarization use a separate Apple developer workflow.
 
 ## Preview build isolation
 

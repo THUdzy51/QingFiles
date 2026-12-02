@@ -82,6 +82,30 @@ This controls `pmset -a disablesleep`, a system-wide override covering battery a
 
 The setting affects system sleep as well as lid-close sleep. Physical lid-close behavior depends on the Mac and macOS version. If the override cannot be read or verified, Settings reports the error. The equivalent Terminal commands are `sudo pmset -a disablesleep 1` to enable and `sudo pmset -a disablesleep 0` to disable. This option is implemented in [Apple's pmset source](https://github.com/apple-oss-distributions/PowerManagement/blob/main/pmset/pmset.m).
 
+## Favorites
+
+Select a file or folder and choose **Add to Favorites** from its context menu, or press **Command-D**. A multi-selection adds each selected item. With no selection, the command adds the displayed folder. Clicking a folder favorite opens it. Clicking a file favorite reveals and selects it in its containing folder.
+
+## Screen recording
+
+On macOS 15 or later, click the record-circle button in the toolbar. Full-screen capture with system audio is selected initially. Choose a display, optionally select an area by dragging on that display, and choose system audio, microphone, both, or no audio. Escape cancels area selection.
+
+Select 720p, 1080p, or 4K and 30 or 60 fps. The chosen resolution bounds the output while preserving its aspect ratio, and smaller sources retain their size. Choose a local destination folder for the MP4. Start immediately or enable **Start at** with a future date and time. **Stop after** accepts a duration in seconds up to 86400. Leave it blank to stop manually.
+
+While scheduled or recording, a stop button appears in the macOS menu bar. Clicking it or the main toolbar's recording button cancels the schedule or stops the recording. QingFiles must keep running for a schedule to execute. An idle-sleep assertion holds the Mac awake while waiting and recording. Closing the lid still follows the Mac's system sleep settings.
+
+The first recording requests Screen & System Audio Recording permission. A microphone mode also requests microphone permission. The controls report permission denial and capture failures. Nonempty partial recordings are kept in a hidden staging folder at the selected destination and the error identifies their path.
+
+Capture configuration and Retina-size calculation are adapted from the MIT-licensed [BetterCapture](https://github.com/jsattler/BetterCapture). Provenance and its license are in `ThirdParty/BetterCapture` and the built app resources.
+
+## AirDrop
+
+Click the AirDrop toolbar button and choose **Receive into Current Folder**. The button turns blue and follows the active local folder as you browse. Accept transfers in the normal macOS AirDrop notification. Once macOS places a new received item into Downloads and it remains stable, QingFiles moves it into the destination recorded when that item was first detected. Choose **Stop Receiving into QingFiles** to end routing.
+
+Routing uses the `sharingd` source in newly received items' quarantine metadata. Existing Downloads items, browser downloads, hidden transfer files and symbolic links are excluded. Items without this metadata remain in Downloads. A same-name collision or inaccessible destination leaves the source in Downloads and reports the failure. A real sender/receiver transfer is required to verify this metadata on each supported macOS version. Apple controls the acceptance UI and initial save location.
+
+Choose **Send Selected Items…** for the native AirDrop sharing sheet, or **Open AirDrop** to open Apple's nearby-device interface.
+
 ## Create a blank document
 
 Right-click in a local pane and choose **New**, then Folder, Word Document (`.docx`), Excel Workbook (`.xlsx`), PowerPoint Presentation (`.pptx`), PDF Document (`.pdf`), Text Document (`.txt`), or Markdown Document (`.md`). The item is created in that pane's displayed folder, including when you right-click an existing item. Existing names receive a numbered suffix such as `New Word Document (2).docx`.

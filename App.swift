@@ -1,6 +1,7 @@
 import AppKit
 import Quartz
 
+#if !QINGFILES_TESTING
 @main
 struct QingFilesMain {
     static func main() {
@@ -12,6 +13,7 @@ struct QingFilesMain {
         withExtendedLifetime(delegate) {}
     }
 }
+#endif
 
 final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     private var window: FileBrowserWindow!
@@ -26,6 +28,12 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     private var copyAcrossButton: NSButton!
     private var moveAcrossButton: NSButton!
     private var connectButton: NSButton!
+    private var recordingButton: NSButton!
+    private var airDropButton: NSButton!
+    private var recordingWindow: NSWindowController?
+    private var airDropReceiving = false
+    private let airDropReceiver = AirDropReceiver()
+    private var sharingService: NSSharingService?
     private let selectionPreview = SelectionPreviewPane()
     private var hiddenButton: NSButton!
     private var statusLabel = QingTheme.label("Ready", size: 11, color: .secondaryLabelColor)
@@ -60,12 +68,33 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     private let worker = DispatchQueue(label: "local.qingfiles.operations", qos: .userInitiated)
     private var activePane: FilePane { panes[activeIndex] }
     private var otherPane: FilePane { panes[activeIndex ^ 1] }
+    private var recordingBusy: Bool {
+        if #available(macOS 15.0, *) { return (recordingWindow as? RecordingWindow)?.isBusy == true }
+        return false
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .aqua)
         buildMenu()
         if !isPreview { userFavorites = UserDefaults.standard.stringArray(forKey: "favorites") ?? [] }
         createWindow()
+        airDropReceiver.onReceive = { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let url):
+                refreshAll()
+                statusLabel.stringValue = "AirDrop received · \(url.lastPathComponent)"
+                if activePane.currentDirectory.standardizedFileURL == url.deletingLastPathComponent().standardizedFileURL {
+                    try? activePane.revealFiles([url])
+                }
+            case .failure(let error): showMessage("AirDrop destination", error.localizedDescription)
+            }
+        }
+        airDropReceiver.onStop = { [weak self] in
+            self?.airDropReceiving = false
+            self?.airDropButton.contentTintColor = nil
+            self?.airDropButton.toolTip = "AirDrop"
+        }
         NSApp.servicesProvider = self
         storageRefreshTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, self.window.isVisible else { return }
@@ -129,6 +158,10 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if recordingBusy {
+            showMessage("Recording in progress", "Stop the recording or cancel its schedule before quitting. Use the recording button in the toolbar or menu bar.")
+            return .terminateCancel
+        }
         if settingsWindow?.isChangingSleepSetting == true {
             showMessage("Power setting in progress", "Finish or cancel administrator approval before quitting QingFiles.")
             return .terminateCancel
@@ -138,6 +171,7 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
             return .terminateCancel
         }
         saveState()
+        airDropReceiver.stop()
         selectionPreview.show(nil, includeHidden: false)
         storageRefreshTimer?.invalidate()
         return .terminateNow
@@ -292,7 +326,14 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         connectButton.contentTintColor = QingTheme.accent
         let refresh = QingTheme.button("", symbol: "arrow.clockwise", target: self, action: #selector(refreshAction))
         refresh.toolTip = "Refresh the current folder · ⌘R"
-        let toolbar = NSStackView(views: [layoutSwitch, paneModeButton, copyAcrossButton, moveAcrossButton, hiddenButton, connectButton, refresh])
+        recordingButton = QingTheme.button("", symbol: "record.circle", target: self, action: #selector(recordingAction))
+        recordingButton.toolTip = "Screen recording"
+        recordingButton.setAccessibilityLabel("Screen recording")
+        airDropButton = QingTheme.button("", symbol: "airdrop", target: self, action: #selector(airDropAction))
+        airDropButton.toolTip = "AirDrop"
+        airDropButton.setAccessibilityLabel("AirDrop")
+        let toolbar = NSStackView(views: [layoutSwitch, paneModeButton, copyAcrossButton, moveAcrossButton, hiddenButton,
+                                         recordingButton, airDropButton, connectButton, refresh])
         toolbar.spacing = 8
         header.addSubview(toolbar)
         brand.translatesAutoresizingMaskIntoConstraints = false
@@ -420,17 +461,18 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         location("Volumes", "externaldrive", URL(fileURLWithPath: "/Volumes"))
         location("User Library", "books.vertical", home.appendingPathComponent("Library"))
         section("Favorites")
-        if isPreview, let fixture = argument("--preview") {
+        if isPreview, let fixture = argument("--preview"), userFavorites.isEmpty {
             location("Workspace", "folder", URL(fileURLWithPath: fixture).appendingPathComponent("Workspace"))
             location("Library", "folder", URL(fileURLWithPath: fixture).appendingPathComponent("Library"))
         } else if userFavorites.isEmpty {
-            let label = QingTheme.label("Open a folder, then click Favorite", size: 10, color: .tertiaryLabelColor)
+            let label = QingTheme.label("Select an item, then Add to Favorites", size: 10, color: .tertiaryLabelColor)
             label.maximumNumberOfLines = 2; sidebarStack.addArrangedSubview(label)
             label.widthAnchor.constraint(equalToConstant: 170).isActive = true
         } else {
             for path in userFavorites {
                 let url = URL(fileURLWithPath: path)
-                location(url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent, "folder", url, custom: true)
+                let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                location(url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent, isDirectory ? "folder" : "doc", url, custom: true)
             }
         }
         updateLocations()
@@ -481,6 +523,10 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         for button in sidebarButtons { button.selectedLocation = button.location?.standardizedFileURL == activePane.currentDirectory.standardizedFileURL }
         window?.representedURL = activePane.currentDirectory
         refreshStorage()
+        if airDropReceiving {
+            airDropReceiver.updateDestination(activePane.currentDirectory)
+            airDropButton.toolTip = "AirDrop receiving into \(activePane.currentDirectory.path)"
+        }
     }
 
     private func updateStatus() {
@@ -516,7 +562,82 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
     }
 
-    @objc private func sidebarClick(_ sender: SidebarButton) { if let url = sender.location { activePane.navigate(to: url) } }
+    @objc private func recordingAction(_ sender: Any?) {
+        guard #available(macOS 15.0, *) else {
+            showMessage("Screen recording", "Integrated recording requires macOS 15 or later.")
+            return
+        }
+        if recordingWindow == nil {
+            let panel = RecordingWindow(destination: activePane.currentDirectory)
+            panel.onChange = { [weak self, weak panel] in
+                self?.recordingButton.image = QingTheme.symbol(panel?.isBusy == true ? "stop.circle.fill" : "record.circle")
+                self?.recordingButton.toolTip = panel?.isBusy == true ? "Stop or cancel screen recording" : "Screen recording"
+            }
+            panel.onSaved = { [weak self] url in
+                guard let self else { return }
+                refreshAll()
+                statusLabel.stringValue = "Recording saved · \(url.lastPathComponent)"
+            }
+            recordingWindow = panel
+        }
+        if let panel = recordingWindow as? RecordingWindow, panel.isBusy { panel.stop() }
+        else { recordingWindow?.showWindow(nil) }
+    }
+
+    @objc private func airDropAction(_ sender: NSButton) {
+        let menu = NSMenu()
+        let receive = NSMenuItem(title: airDropReceiving ? "Stop Receiving into QingFiles" : "Receive into Current Folder",
+                                 action: #selector(toggleAirDropReceive), keyEquivalent: "")
+        receive.target = self
+        receive.state = airDropReceiving ? .on : .off
+        menu.addItem(receive)
+        let send = NSMenuItem(title: "Send Selected Items…", action: #selector(sendAirDrop), keyEquivalent: "")
+        send.target = self
+        send.isEnabled = !activePane.selectedURLs.isEmpty
+        menu.addItem(send)
+        menu.addItem(.separator())
+        let system = NSMenuItem(title: "Open AirDrop", action: #selector(openSystemAirDrop), keyEquivalent: "")
+        system.target = self
+        menu.addItem(system)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height), in: sender)
+    }
+
+    @objc private func toggleAirDropReceive(_ sender: Any?) {
+        if airDropReceiving {
+            airDropReceiver.stop()
+            airDropReceiving = false
+            airDropButton.contentTintColor = nil
+            airDropButton.toolTip = "AirDrop"
+            statusLabel.stringValue = "AirDrop folder routing stopped."
+        } else {
+            do {
+                try airDropReceiver.start(destination: activePane.currentDirectory)
+                airDropReceiving = true
+                airDropButton.contentTintColor = QingTheme.accent
+                airDropButton.toolTip = "AirDrop receiving into \(activePane.currentDirectory.path)"
+                statusLabel.stringValue = "AirDrop → \(activePane.currentDirectory.path)"
+            } catch { showMessage("Cannot Receive into This Folder", error.localizedDescription) }
+        }
+    }
+
+    @objc private func sendAirDrop(_ sender: Any?) {
+        let files = activePane.selectedURLs
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop),
+              service.canPerform(withItems: files) else { return }
+        sharingService = service
+        service.perform(withItems: files)
+    }
+
+    @objc private func openSystemAirDrop(_ sender: Any?) {
+        let url = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app")
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    @objc private func sidebarClick(_ sender: SidebarButton) {
+        guard let url = sender.location else { return }
+        do { try activePane.revealFiles([url]) }
+        catch { showMessage("Cannot Open Favorite", error.localizedDescription) }
+    }
     @objc private func changeLayout(_ sender: Any?) {
         guard !remoteConnected else { return }
         fourPanes = layoutSwitch.selectedSegment == 1
@@ -563,6 +684,7 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         guard !panes.isEmpty else { return false }
         if let keyWindow = NSApp.keyWindow, keyWindow !== window { return false }
         if window.attachedSheet != nil { return false }
+        if menuItem.action == #selector(favoriteAction), activePane.isLoading { return false }
         if menuItem.action == #selector(connectionsAction) {
             menuItem.title = remoteConnected ? "Disconnect from Server" : "Connect to Server…"
             return remoteWorkspace?.isBusy != true
@@ -638,10 +760,14 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
                 if response == .alertFirstButtonReturn { self?.runOperation("Moving to Trash…") { FileService.trash(selected) } }
             }
         case "favorite":
-            let path = activePane.currentDirectory.path
-            if !userFavorites.contains(path) { userFavorites.append(path) }
+            guard !activePane.isLoading else { NSSound.beep(); return }
+            let favorites = selected.isEmpty ? [activePane.currentDirectory] : selected
+            for url in favorites {
+                let path = url.standardizedFileURL.path
+                if !userFavorites.contains(path) { userFavorites.append(path) }
+            }
             if !isPreview { UserDefaults.standard.set(userFavorites, forKey: "favorites") }
-            rebuildSidebar(); statusLabel.stringValue = "Current folder added to Favorites"
+            rebuildSidebar(); statusLabel.stringValue = "Added \(favorites.count) item(s) to Favorites"
         case "terminal":
             guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
             NSWorkspace.shared.open([activePane.currentDirectory], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
@@ -792,7 +918,7 @@ final class QingAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         item(go, "Parent Folder", #selector(upAction), String(UnicodeScalar(NSUpArrowFunctionKey)!), [.command])
         item(go, "Back", #selector(backAction), "[")
         item(go, "Forward", #selector(forwardAction), "]")
-        item(go, "Favorite Current Folder", #selector(favoriteAction), "d")
+        item(go, "Add to Favorites", #selector(favoriteAction), "d")
         let win = submenu("Window")
         let close = NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"); win.addItem(close)
         let min = NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"); win.addItem(min)

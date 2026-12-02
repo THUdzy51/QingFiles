@@ -29,6 +29,8 @@ Download the ZIP for your Mac from [Releases](https://github.com/THUdzy51/QingFi
 | External files and folders | Use Open With QingFiles for documents, or Services → Reveal in QingFiles for files and folders. Files are selected in their original folder; a single folder opens directly in the active pane. |
 | WeChat file reveal | Enable the optional switch in QingFiles → Settings, then restart WeChat to send its Show in Finder action directly to QingFiles. Switch it off and restart WeChat to restore the previous viewer. |
 | Closed-lid operation | A Settings switch controls macOS system sleep with administrator approval. The override applies on battery and AC power until switched off. |
+| Screen recording | Toolbar controls for full-screen or region recording, system/microphone audio, scheduling, duration, and resolution on macOS 15+. |
+| AirDrop | Send selected items and route newly received AirDrop files to the active local folder. |
 | Filesystem access | Sidebar shortcuts include Home, Root `/`, Volumes, Applications, and User Library. |
 | Hidden items | Toggle dotfiles and hidden-flag items with `⌘⇧.`. |
 | Search and sorting | Click the search button or press `⌘F` to filter names in the current folder; sort by name, modified date, or size. Folders stay first. |
@@ -84,12 +86,25 @@ open dist/QingFiles.app
 
 No third-party application libraries are required. Remote features use macOS curl/OpenSSH; the bundled authentication helper is built from source. The project uses direct `swiftc` compilation rather than an Xcode project or Swift package.
 
+For repeated development on your own Mac, run:
+
+```sh
+./develop.sh
+```
+
+The first run creates a local code-signing identity in your user keychain. macOS may request keychain approval during setup and app permissions when you first switch to that identity. Subsequent runs reuse the identity, build in debug mode, and update `/Applications/QingFiles.app` after a normal quit. The updater checks whether the new build satisfies the installed app's designated requirement. If launch fails, it restores the previous app.
+
+The local signing profile is stored under `~/Library/Application Support/QingFiles/Development`. Keep the associated keychain identity to preserve permission continuity between builds. Swift source changes still require compilation. Debug builds use the compiler's module cache and skip release optimization.
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `QINGFILES_ARCH` | Host architecture | `arm64` or `x86_64` build target. |
-| `QINGFILES_VERSION` | `1.2.0` | Version written to the application bundle. |
+| `QINGFILES_VERSION` | `1.3.0` | Version written to the application bundle. |
 | `QINGFILES_BUILD_DIR` | `.build/` | Compiler cache and intermediate tools. |
 | `QINGFILES_OUTPUT_DIR` | `dist/` | Destination for `QingFiles.app`. |
+| `QINGFILES_BUILD_MODE` | `release` | `debug` uses `-Onone -g`. `develop.sh` defaults to `debug`. |
+| `QINGFILES_SIGNING_IDENTITY` | Saved local identity, otherwise `-` | Signing identity for the app and authentication helper. CI defaults to ad-hoc signing. |
+| `QINGFILES_INSTALL_PATH` | `/Applications/QingFiles.app` | Installation destination used by `develop.sh`. |
 
 For example, build an Intel binary from an Apple silicon Mac:
 

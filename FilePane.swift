@@ -859,7 +859,7 @@ final class FilePane: NSViewController, NSTableViewDataSource, NSTableViewDelega
             ("Copy", "copy"), ("Cut", "cut"), ("Paste Here", "paste"),
             ("Copy Across", "copyToOther"), ("Move Across", "moveToOther"), ("", ""),
             ("New", "new"), ("Rename…", "rename"), ("Move to Trash…", "trash"), ("", ""),
-            ("Copy Full Path", "copyPath"), ("Favorite Current Folder", "favorite"), ("Open Folder in Terminal", "terminal")
+            ("Copy Full Path", "copyPath"), ("Add to Favorites", "favorite"), ("Open Folder in Terminal", "terminal")
         ]
         for (title, action) in definitions {
             if title.isEmpty { menu.addItem(.separator()); continue }
