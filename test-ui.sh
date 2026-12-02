@@ -41,3 +41,15 @@ swiftc -swift-version 5 -parse-as-library -module-cache-path "$build_dir/ModuleC
     "$source_dir/ArchivePreview.swift" "$source_dir/SelectionPreviewPane.swift" \
     "$source_dir/Tests/SelectionPreviewLayoutTests.swift" -o "$build_dir/selection-preview-layout-tests"
 "$build_dir/selection-preview-layout-tests"
+
+swiftc -swift-version 5 -parse-as-library -D QINGFILES_TESTING -module-cache-path "$build_dir/ModuleCache" \
+    -I "$source_dir/ArchiveSupport" -framework AppKit -framework Quartz -framework QuickLookThumbnailing \
+    -framework Security -framework ScreenCaptureKit -framework AVFoundation -framework IOKit \
+    "$source_dir/RemoteService.swift" "$source_dir/RemoteWorkspace.swift" "$source_dir/Theme.swift" "$source_dir/FileService.swift" \
+    "$source_dir/FileRevealService.swift" "$source_dir/WeChatRevealSetting.swift" "$source_dir/FinderFolderOpening.swift" \
+    "$source_dir/LidSleepSetting.swift" "$source_dir/SettingsWindow.swift" "$source_dir/FilePane.swift" \
+    "$source_dir/ArchivePreview.swift" "$source_dir/SelectionPreviewPane.swift" "$source_dir/App.swift" \
+    "$source_dir/RecordingOptions.swift" "$source_dir/ScreenRecorder.swift" "$source_dir/RecordingWindow.swift" \
+    "$source_dir/AirDropReceiver.swift" "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
+    "$source_dir/Tests/WorkspaceFeaturesTests.swift" -o "$build_dir/workspace-features-tests"
+"$build_dir/workspace-features-tests" --preview "$build_dir/WorkspaceFixture"

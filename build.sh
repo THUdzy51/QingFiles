@@ -7,13 +7,28 @@ case "$architecture" in arm64|x86_64) ;; *) printf 'Unsupported architecture: %s
 version="${QINGFILES_VERSION:-1.3.0}"
 app_dir="$output_dir/QingFiles.app"
 build_dir="${QINGFILES_BUILD_DIR:-$source_dir/.build}"
+signing_profile="$HOME/Library/Application Support/QingFiles/Development/signing-identity"
+signing_identity="${QINGFILES_SIGNING_IDENTITY:-}"
+if [[ -z "$signing_identity" && -z "${CI:-}" && -f "$signing_profile" ]]; then
+    IFS= read -r signing_identity < "$signing_profile"
+fi
+signing_identity="${signing_identity:--}"
+build_mode="${QINGFILES_BUILD_MODE:-release}"
+case "$build_mode" in
+    release) compiler_options=(-O) ;;
+    debug) compiler_options=(-Onone -g) ;;
+    *) printf 'Unsupported build mode: %s\n' "$build_mode" >&2; exit 1 ;;
+esac
 mkdir -p "$build_dir/ModuleCache" "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
 export CLANG_MODULE_CACHE_PATH="$build_dir/ModuleCache"
-swiftc -swift-version 5 -parse-as-library -O -target "${architecture}-apple-macosx13.0" -module-cache-path "$build_dir/ModuleCache" \
+swiftc -swift-version 5 -parse-as-library "${compiler_options[@]}" -target "${architecture}-apple-macosx13.0" -module-cache-path "$build_dir/ModuleCache" \
     -I "$source_dir/ArchiveSupport" -framework AppKit -framework Quartz -framework QuickLookThumbnailing -framework Security \
+    -framework ScreenCaptureKit -framework AVFoundation -framework IOKit \
     "$source_dir/RemoteService.swift" "$source_dir/RemoteWorkspace.swift" "$source_dir/Theme.swift" "$source_dir/FileService.swift" \
     "$source_dir/FileRevealService.swift" "$source_dir/WeChatRevealSetting.swift" "$source_dir/FinderFolderOpening.swift" "$source_dir/LidSleepSetting.swift" "$source_dir/SettingsWindow.swift" \
     "$source_dir/FilePane.swift" "$source_dir/ArchivePreview.swift" "$source_dir/SelectionPreviewPane.swift" "$source_dir/App.swift" \
+    "$source_dir/RecordingOptions.swift" "$source_dir/ScreenRecorder.swift" "$source_dir/RecordingWindow.swift" \
+    "$source_dir/AirDropReceiver.swift" "$source_dir/ThirdParty/BetterCapture/CaptureConfiguration.swift" \
     -o "$app_dir/Contents/MacOS/QingFiles"
 swiftc -swift-version 5 -module-cache-path "$build_dir/ModuleCache" -framework AppKit "$source_dir/Tools/MakeIcon.swift" -o "$build_dir/make-icon"
 "$build_dir/make-icon" "$build_dir/icon-1024.png"
@@ -70,6 +85,8 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSMicrophoneUsageDescription</key><string>QingFiles records microphone audio when you select Microphone or System + Microphone for a screen recording.</string>
+<key>NSScreenCaptureUsageDescription</key><string>QingFiles records the screen and system audio only when you start or schedule a recording.</string>
 <key>NSHumanReadableCopyright</key><string>QingFiles contributors · MIT License</string>
 </dict></plist>
 PLIST
@@ -77,8 +94,10 @@ PLIST
 cp -R "$source_dir/Resources/BlankDocuments" "$app_dir/Contents/Resources/"
 cp -R "$source_dir/Resources/zh-Hans.lproj" "$app_dir/Contents/Resources/"
 cp "$source_dir/PrivacyInfo.xcprivacy" "$app_dir/Contents/Resources/PrivacyInfo.xcprivacy"
+mkdir -p "$app_dir/Contents/Resources/ThirdParty"
+cp "$source_dir/ThirdParty/BetterCapture/LICENSE" "$app_dir/Contents/Resources/ThirdParty/BetterCapture-LICENSE"
 swiftc -swift-version 5 -O -target "${architecture}-apple-macosx13.0" -module-cache-path "$build_dir/ModuleCache" "$source_dir/Tools/Askpass.swift" -o "$app_dir/Contents/MacOS/QingFilesAskpass"
-codesign --force --sign - "$app_dir/Contents/MacOS/QingFilesAskpass"
-codesign --force --sign - "$app_dir"
+codesign --force --sign "$signing_identity" "$app_dir/Contents/MacOS/QingFilesAskpass"
+codesign --force --sign "$signing_identity" "$app_dir"
 codesign --verify --deep --strict "$app_dir"
 printf 'Built: %s\n' "$app_dir"

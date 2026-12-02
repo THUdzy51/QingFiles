@@ -12,6 +12,8 @@ open dist/QingFiles.app
 
 Use Swift 5 language mode as configured by the scripts, with a macOS 13 deployment target. Write project documentation, comments, menus, tooltips, and app-authored errors in English. Keep user file names unchanged.
 
+For local UI iteration, `./develop.sh` reuses a user-keychain signing identity and installs a debug build at a fixed app path. The first migration to that identity may require granting macOS permissions once. Later builds should satisfy the installed app's designated requirement. Keep that identity and its private key in the user keychain. The setup script reuses its saved identity and reports a missing key so it can be restored.
+
 ## Validation checklist
 
 - Run `./test.sh` when changing operations or shared models.
