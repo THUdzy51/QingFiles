@@ -23,6 +23,8 @@ jobs:
         env:
           QINGFILES_ARCH: ${{ matrix.arch }}
         run: ./build.sh
+      - name: Verify document and archive registration on the runner host
+        run: ./test-registration.sh
       - name: Run disposable FTP, FTPS, and SFTP integration checks
         if: matrix.arch == 'arm64'
         run: |

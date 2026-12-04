@@ -17,6 +17,8 @@ For local UI iteration, `./develop.sh` reuses a user-keychain signing identity a
 ## Validation checklist
 
 - Run `./test.sh` when changing operations or shared models.
+- After changing document type registration, build the app and run `./test-registration.sh /path/to/QingFiles.app`. This registers that bundle with Launch Services, checks Viewer eligibility for PDF and archive fixtures, and verifies that default applications stay unchanged.
+- CI runs the registration checks against each built app, including both arm64 and x86_64 artifacts.
 - Run the disposable loopback integration suite from `docs/REMOTE_CONNECTIONS.md` when changing remote adapters or credentials. Never use a real server for regression fixtures.
 - Add regression checks for meaningful behavior changes, especially collision, symlink, and partial-failure behavior.
 - Test mutations only in a disposable fixture directory.
